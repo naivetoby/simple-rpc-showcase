@@ -1,6 +1,6 @@
 # Simple-RPC Showcase
 
-[Simple-RPC](https://github.com/naivetoby/simple-rpc) 的微服务示例，使用 Java 21、Spring Boot 4.2.0 和 Simple-RPC 3.5.0。HTTP 网关通过 RabbitMQ 向独立的话题服务追加事件。通过查询同一个话题的事件列表，可以比较同步、异步和延迟调用的结果，以及按话题分区后的消费顺序。
+[Simple-RPC](https://github.com/naivetoby/simple-rpc) 的微服务示例，使用 Java 21、Spring Boot 4.2.0 和 Simple-RPC 3.6.3。HTTP 网关通过 RabbitMQ 向独立的话题服务追加事件。通过查询同一个话题的事件列表，可以比较同步、异步和延迟调用的结果，以及按话题分区后的消费顺序。
 
 ## 快速开始
 
@@ -93,4 +93,12 @@ python3 scripts/smoke.py
 OK: sync, validation, duplicate, async, partition order, delay and partitioned delay
 ```
 
-可通过 `SHOWCASE_URL` 指定网关地址。使用 `docker compose logs gateway topic-service rabbitmq` 查看应用和消息队列日志。
+可通过 `SHOWCASE_URL` 指定网关地址。CI 对 JVM 和 Native 双端各测两次，分别使用平台线程和虚拟线程，并在业务方法内核对实际消费线程。Compose 使用 `RPC_VIRTUAL_THREADS=true` 切换话题消费者；非 Web 常驻服务 `topic-service` 已设置 `spring.main.keep-alive=true`。
+
+### RPC 服务端性能对照
+
+[统一测试入口](.github/workflows/consumer-benchmark.yml)比较 JVM / Native × 平台线程 / 虚拟线程 × 50 / 20 / 10 ms 阻塞耗时，共 12 组。各组在独立 Linux runner 和真实 RabbitMQ 上运行，同一版本的 GraalVM 25、同样的 JVM 压测客户端直连 RPC，仅改变服务端。服务端固定 10 个同步消费者，队列 TTL 1500 ms、回包超时 3000 ms、最大堆 384 MiB，绑定两个逻辑核。Native 服务端只构建一次。
+
+理论容量按 `10 × 1000 / 处理毫秒数` 估算。前 15 秒按 50% 容量发送，后 90 秒按 200% 发送；分别统计 `[5,14)` 和 `[75,105)` 秒内实际开始的请求，等待回包后按同一批请求计算按时成功 QPS、成功 P99 和超时率。超时包括超时回包及超过预算的成功回包；服务端完成数单列，不等于客户端成功数。
+
+Actions 汇总表同时给出目标与实发 QPS、服务端进程平均 CPU（单核为 100%）及 RSS 中位数。窗口跳过或错误、实发偏离目标超过 1% 时标记该窗口无效；全程跳过另计。原始日志、进程采样和汇总 CSV 随运行归档。这是固定并发、模拟阻塞任务的单轮对照，不用于推算线上容量。

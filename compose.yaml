@@ -1,5 +1,5 @@
 x-app: &app
-  environment:
+  environment: &rabbit-env
     SPRING_RABBITMQ_HOST: rabbitmq
     SPRING_RABBITMQ_USERNAME: showcase
     SPRING_RABBITMQ_PASSWORD: local-demo
@@ -23,6 +23,10 @@ services:
 
   topic-service:
     <<: *app
+    environment:
+      <<: *rabbit-env
+      SPRING_THREADS_VIRTUAL_ENABLED: ${RPC_VIRTUAL_THREADS:-false}
+      LOGGING_LEVEL_SHOWCASE_TOPIC_SERVER: ${TOPIC_LOG_LEVEL:-INFO}
     build:
       context: .
       target: ${APP_MODE:-jvm}
