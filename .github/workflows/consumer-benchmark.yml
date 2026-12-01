@@ -1,0 +1,137 @@
+name: RPC consumer benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Benchmark suite
+        type: choice
+        options: [matrix, paired]
+        default: matrix
+permissions:
+  contents: read
+jobs:
+  native-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          java-version: '25'
+          cache: maven
+      - run: python3 -m unittest discover -s benchmark
+      - run: mvn -B -ntp -f benchmark/pom.xml -Pnative package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-server
+          path: benchmark/target/consumer-benchmark
+          if-no-files-found: error
+          retention-days: 2
+
+  measure:
+    if: inputs.suite == 'matrix'
+    needs: native-server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    name: ${{ matrix.runtime }}, virtual=${{ matrix.virtual }}, work=${{ matrix.work }}ms
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        runtime: [jvm, native]
+        virtual: ['false', 'true']
+        work: [50, 20, 10]
+    services:
+      rabbitmq:
+        image: rabbitmq:4.1-management
+        env:
+          RABBITMQ_DEFAULT_USER: showcase
+          RABBITMQ_DEFAULT_PASS: local-demo
+        ports: ['5672:5672', '15672:15672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          java-version: '25'
+          cache: maven
+      - uses: actions/download-artifact@v4
+        if: matrix.runtime == 'native'
+        with:
+          name: native-server
+          path: benchmark/target
+      - if: matrix.runtime == 'native'
+        run: chmod +x benchmark/target/consumer-benchmark
+      - run: bash benchmark/run.sh ${{ matrix.runtime }} ${{ matrix.virtual }} ${{ matrix.work }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cell-${{ matrix.runtime }}-${{ matrix.virtual }}-${{ matrix.work }}
+          path: benchmark/target/results/
+          retention-days: 14
+
+  paired:
+    if: inputs.suite == 'paired'
+    needs: native-server
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          java-version: '25'
+          cache: maven
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-server
+          path: benchmark/target
+      - run: chmod +x benchmark/target/consumer-benchmark && bash benchmark/pair.sh ${{ matrix.round }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pair-${{ matrix.round }}
+          path: benchmark/target/pair/
+          retention-days: 14
+
+  paired-report:
+    needs: paired
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pair-*
+          path: results
+      - run: python3 benchmark/paired_report.py results | tee results/report.md >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-comparison
+          path: results/report.md
+
+  compare:
+    needs: measure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cell-*
+          path: results
+      - run: python3 benchmark/compare.py results | tee results/report.md >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comparison
+          path: |
+            results/report.md
+            results/summary.csv

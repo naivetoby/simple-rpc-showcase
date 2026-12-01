@@ -2,6 +2,7 @@ package showcase.topic.server;
 
 import com.alibaba.fastjson2.JSONObject;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import showcase.contracts.client.topic.TopicClient;
 import showcase.contracts.entity.topic.TopicEventDTO;
 import vip.toby.rpc.annotation.RpcServer;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+@Slf4j
 @RpcServer(
     name = TopicClient.NAME,
     type = {RpcType.SYNC, RpcType.ASYNC, RpcType.DELAY},
@@ -29,6 +31,8 @@ public class TopicServer {
             topicEventDTO.getTopic(),
             topic -> new CopyOnWriteArrayList<>()
         );
+        log.debug("Consumption topic={} event={} virtual={}", topicEventDTO.getTopic(),
+            topicEventDTO.getEventId(), Thread.currentThread().isVirtual());
         eventList.add(topicEventDTO.getEventId());
         return R.ok();
     }
