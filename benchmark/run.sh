@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 runtime=${1:?jvm/native}; virtual=${2:?true/false}; work=${3:?work_ms}; shards=5
 case $work in 10|20|50) ;; *) exit 2;; esac
 case $virtual in true|false) ;; *) exit 2;; esac
-out=target/results; mkdir -p "$out"
+out=${BENCH_RESULTS:-target/results}; mkdir -p "$out"
 mvn -B -ntp compile dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/lib
 export SPRING_RABBITMQ_HOST=127.0.0.1 SPRING_RABBITMQ_USERNAME=showcase SPRING_RABBITMQ_PASSWORD=local-demo
 export SPRING_MAIN_BANNER_MODE=off
@@ -17,7 +17,12 @@ case $runtime in
 esac
 cpus=$(python3 -c "import os; print(','.join(map(str, sorted(os.sched_getaffinity(0))[:2])))")
 server= monitor= resources=; clients=(); barrier="$out/start"
-cleanup() { for pid in "${clients[@]}" "$resources" "$monitor" "$server"; do if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; fi; done; }
+cleanup() {
+    for pid in "${clients[@]}" "$resources" "$monitor" "$server"; do
+        if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; fi
+    done
+    wait || true
+}
 trap cleanup EXIT
 rm -f "$barrier"
 taskset -c "$cpus" "${cmd[@]}" --bench.work.ms="$work" --spring.main.keep-alive=true --spring.threads.virtual.enabled="$virtual" \

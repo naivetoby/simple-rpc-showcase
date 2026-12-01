@@ -1,6 +1,9 @@
 name: Showcase smoke
 
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: ['experiment/native-10ms-paired']
+  pull_request:
 permissions:
   contents: read
 
