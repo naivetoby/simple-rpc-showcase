@@ -1,6 +1,6 @@
 # Simple-RPC Showcase
 
-[Simple-RPC](https://github.com/naivetoby/simple-rpc) 的微服务示例，使用 Java 21、Spring Boot 4.2.0 和 Simple-RPC 3.5.0。HTTP 网关通过 RabbitMQ 向独立的话题服务追加事件。通过查询同一个话题的事件列表，可以比较同步、异步和延迟调用的结果，以及按话题分区后的消费顺序。
+[Simple-RPC](https://github.com/naivetoby/simple-rpc) 的微服务示例，使用 Java 21、Spring Boot 4.2.0 和 Simple-RPC 3.6.2。HTTP 网关通过 RabbitMQ 向独立的话题服务追加事件。通过查询同一个话题的事件列表，可以比较同步、异步和延迟调用的结果，以及按话题分区后的消费顺序。
 
 ## 快速开始
 
@@ -93,4 +93,10 @@ python3 scripts/smoke.py
 OK: sync, validation, duplicate, async, partition order, delay and partitioned delay
 ```
 
-可通过 `SHOWCASE_URL` 指定网关地址。使用 `docker compose logs gateway topic-service rabbitmq` 查看应用和消息队列日志。
+可通过 `SHOWCASE_URL` 指定网关地址。JVM 和 Native CI 还会读取 RabbitMQ 的消费者列表：验证默认预取 `1 / 250 / 250`、应用覆盖 `20 / 13 / 17`、注解显式值 `7`，覆盖主队列及异步、延迟分区队列。
+
+### 同步 RPC 过载测试
+
+`Sync prefetch benchmark` 使用独立的临时 RabbitMQ 和直接调用 RPC 的 JVM 探针，不经过 HTTP。手动触发，或推送到 `bench/prefetch-*` 实验分支触发。六组分别测试 `prefetch=1/20/250` 与 `TTL=250/1500 ms`，回包超时为 TTL 的两倍。每组 10 个消费者，业务耗时 50 ms；先以 100 次/秒预热 15 秒，再以 400 次/秒持续过载 90 秒。
+
+以最后 30 秒的**客户端按时成功回包数/秒**对照服务端完成数/秒。每组 artifact 包含逐秒结果、原始日志及队列采样。超时率和成功 P99 按稳态发起的请求统计；成功吞吐按回包时间统计。`skipped` 表示负载发生器触及 1800 个在途请求的保护线；解读前先看实际发起率及异常，runner 性能不作为固定 QPS 门槛。

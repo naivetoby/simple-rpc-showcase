@@ -1,0 +1,72 @@
+name: Sync prefetch benchmark
+on:
+  workflow_dispatch:
+  # Opt-in before the workflow exists on the default branch.
+  push:
+    branches: ['bench/prefetch-*']
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: prefetch=${{ matrix.prefetch }}, ttl=${{ matrix.ttl }}ms
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        prefetch: [1, 20, 250]
+        ttl: [250, 1500]
+    services:
+      rabbitmq:
+        image: rabbitmq:4.1-management
+        env:
+          RABBITMQ_DEFAULT_USER: showcase
+          RABBITMQ_DEFAULT_PASS: local-demo
+        ports:
+          - 5672:5672
+          - 15672:15672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: bash benchmark/run.sh ${{ matrix.prefetch }} ${{ matrix.ttl }}
+      - name: Add result to run summary
+        if: success()
+        run: |
+          { echo '```json'; cat benchmark/target/results/summary.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prefetch-${{ matrix.prefetch }}-ttl-${{ matrix.ttl }}
+          path: benchmark/target/results/
+          retention-days: 14
+          if-no-files-found: warn
+
+  compare:
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: prefetch-*-ttl-*
+          path: results
+      - name: Compare six measured cells
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          rows = [json.loads(p.read_text()) for p in Path('results').glob('*/summary.json')]
+          assert {(r['ttl_ms'], r['prefetch']) for r in rows} == {(t, p) for t in [250, 1500] for p in [1, 20, 250]}
+          print('|TTL ms|Prefetch|Started/s|Server done/s|On-time/s|Timeout %|On-time P99 ms|Longest zero s (hot)|Ready|Unacked|Skipped (steady)|')
+          print('|' + '---|' * 11)
+          keys = 'ttl_ms prefetch started_per_s server_completed_per_s ontime_per_s timeout_pct ontime_p99_ms zero_seconds_overload ready_median unacked_median skipped_steady'.split()
+          for r in sorted(rows, key=lambda r: (r['ttl_ms'], r['prefetch'])):
+              print('|' + '|'.join(str(r[k]) if r[k] is not None else '—' for k in keys) + '|')
+          PY

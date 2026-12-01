@@ -1,0 +1,4 @@
+services:
+  topic-service:
+    environment:
+      SPRING_APPLICATION_JSON: '{"simple-rpc":{"server-sync-prefetch":20,"server-async-prefetch":13,"server-delay-prefetch":17}}'
