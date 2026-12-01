@@ -11,8 +11,10 @@ public class Slow {
     @RpcServerMethod(allowDuplicate = true)
     public R work(JSONObject request) throws InterruptedException {
         int id = request.getIntValue("id");
-        Thread.sleep(50);
-        System.out.println("DONE," + id + "," + System.currentTimeMillis());
+        long start = System.nanoTime();
+        Thread.sleep(Settings.WORK_MS);
+        long workUs = (System.nanoTime() - start) / 1000;
+        System.out.println("DONE," + id + "," + System.currentTimeMillis() + "," + workUs);
         return R.okResult(id);
     }
 }
