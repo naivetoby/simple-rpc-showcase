@@ -7,8 +7,6 @@ on:
         type: choice
         options: [matrix, paired]
         default: matrix
-  push:
-    branches: ['bench/virtual-threads-*', 'experiment/native-10ms-paired']
 permissions:
   contents: read
 jobs:
@@ -32,7 +30,7 @@ jobs:
           retention-days: 2
 
   measure:
-    if: inputs.suite != 'paired' && (github.event_name != 'push' || github.ref_name != 'experiment/native-10ms-paired')
+    if: inputs.suite == 'matrix'
     needs: native-server
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -77,7 +75,7 @@ jobs:
           retention-days: 14
 
   paired:
-    if: inputs.suite == 'paired' || (github.event_name == 'push' && github.ref_name == 'experiment/native-10ms-paired')
+    if: inputs.suite == 'paired'
     needs: native-server
     runs-on: ubuntu-latest
     timeout-minutes: 25

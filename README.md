@@ -97,6 +97,8 @@ OK: sync, validation, duplicate, async, partition order, delay and partitioned d
 
 ### RPC 服务端性能对照
 
+性能测试仅手动运行：在 GitHub **Actions → RPC consumer benchmark → Run workflow** 选择 `matrix`（完整 12 组）或 `paired`（Native 10 ms，五轮同机交替对照）。客户端始终是 JVM 虚拟线程，两组只切换服务端消费线程。PR 自动运行冒烟测试，不触发压测。
+
 [统一测试入口](.github/workflows/consumer-benchmark.yml)比较 JVM / Native × 平台线程 / 虚拟线程 × 50 / 20 / 10 ms 阻塞耗时，共 12 组。各组在独立 Linux runner 和真实 RabbitMQ 上运行，同一版本的 GraalVM 25、同样的 JVM 压测客户端直连 RPC，仅改变服务端。服务端固定 10 个同步消费者，队列 TTL 1500 ms、回包超时 3000 ms、最大堆 384 MiB，绑定两个逻辑核。Native 服务端只构建一次。
 
 理论容量按 `10 × 1000 / 处理毫秒数` 估算。前 15 秒按 50% 容量发送，后 90 秒按 200% 发送；分别统计 `[5,14)` 和 `[75,105)` 秒内实际开始的请求，等待回包后按同一批请求计算按时成功 QPS、成功 P99 和超时率。超时包括超时回包及超过预算的成功回包；服务端完成数单列，不等于客户端成功数。
