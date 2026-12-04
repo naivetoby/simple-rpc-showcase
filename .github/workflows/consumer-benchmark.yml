@@ -44,7 +44,7 @@ jobs:
         work: [50, 20, 10]
     services:
       rabbitmq:
-        image: rabbitmq:4.1-management
+        image: rabbitmq:4.2.9-management
         env:
           RABBITMQ_DEFAULT_USER: showcase
           RABBITMQ_DEFAULT_PASS: local-demo

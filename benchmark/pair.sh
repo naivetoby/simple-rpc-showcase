@@ -6,7 +6,7 @@ case $round in 1|3|5) order=(false true);; 2|4) order=(true false);; *) exit 2;;
 mkdir -p target/pair
 printf '%s\n' "${order[@]}" >target/pair/order.txt
 # Each arm starts a new broker with an empty data volume and new server + JVM clients.
-image=rabbitmq:4.1-management
+image=rabbitmq:4.2.9-management
 docker pull "$image"
 for vt in "${order[@]}"; do
     broker=$(docker run -d --rm -p 127.0.0.1:5672:5672 -p 127.0.0.1:15672:15672 \
