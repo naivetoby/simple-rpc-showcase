@@ -1,6 +1,6 @@
 # Simple-RPC Showcase
 
-[Simple-RPC](https://github.com/naivetoby/simple-rpc) 的微服务示例，使用 Java 21、Spring Boot 4.2.0 和 Simple-RPC 3.6.4。HTTP 网关通过 RabbitMQ 4.2.9 向独立的话题服务追加事件，延迟调用使用 4.2.0 版延迟消息插件。通过查询同一个话题的事件列表，可以比较同步、异步和延迟调用的结果，以及按话题分区后的消费顺序。
+[Simple-RPC](https://github.com/naivetoby/simple-rpc) 的微服务示例，使用 Java 21、Spring Boot 4.2.0 和 Simple-RPC 3.6.5。HTTP 网关通过 RabbitMQ 4.2.9 向独立的话题服务追加事件，延迟调用使用 4.2.0 版延迟消息插件。通过查询同一个话题的事件列表，可以比较同步、异步和延迟调用的结果，以及按话题分区后的消费顺序。
 
 ## 快速开始
 
